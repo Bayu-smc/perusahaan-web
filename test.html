@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LiquiCore — On-Chain Liquidity Infrastructure</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  :root {
+    --bg-primary: #050510;
+    --bg-secondary: #0a0a1a;
+    --cyan: #4dd9e8;
+    --cyan-dim: #2a8a94;
+    --blue: #1e3a5f;
+    --white: #f0f0f5;
+    --gray: #6b6b80;
+    --gray-light: #9999aa;
+    --gray-dark: #2a2a3a;
+    --border: rgba(255,255,255,0.08);
+  }
+
+  html {
+    scroll-behavior: smooth;
+    font-size: 16px;
+  }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg-primary);
+    color: var(--white);
+    overflow-x: hidden;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* Liquid background */
+  .bg-container {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .liquid-blob {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(120px);
+    opacity: 0.4;
+    animation: float 20s ease-in-out infinite;
+  }
+
+  .blob-1 {
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, #0d2847, transparent);
+    top: -200px; left: -100px;
+    animation-delay: 0s;
+    animation-duration: 25s;
+  }
+
+  .blob-2 {
+    width: 500px; height: 500px;
+    background: radial-gradient(circle, #0a3040, transparent);
+    top: 30%; right: -150px;
+    animation-delay: -5s;
+    animation-duration: 22s;
+  }
+
+  .blob-3 {
+    width: 700px; height: 700px;
+    background: radial-gradient(circle, #091428, transparent);
+    bottom: -200px; left: 30%;
+    animation-delay: -10s;
+    animation-duration: 28s;
+  }
+
+  .blob-4 {
+    width: 400px; height: 400px;
+    background: radial-gradient(circle, #0e2a3d, transparent);
+    top: 60%; left: -100px;
+    animation-delay: -7s;
+    animation-duration: 20s;
+  }
+
+  .blob-5 {
+    width: 350px; height: 350px;
+    background: radial-gradient(circle, rgba(77,217,232,0.15), transparent);
+    top: 10%; right: 20%;
+    animation-delay: -3s;
+    animation-duration: 18s;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    25% { transform: translate(30px, -40px) scale(1.05); }
+    50% { transform: translate(-20px, 20px) scale(0.95); }
+    75% { transform: translate(40px, 30px) scale(1.03); }
+  }
+
+  /* Noise overlay */
+  .noise-overlay {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 1;
+    pointer-events: none;
+    opacity: 0.03;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+  }
+
+  .content-wrapper {
+    position: relative;
+    z-index: 2;
+  }
+
+  /* Navigation */
+  nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    padding: 1.5rem 3rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    backdrop-filter: blur(20px);
+    background: rgba(5,5,16,0.7);
+    border-bottom: 1px solid var(--border);
+    transition: all 0.3s ease;
+  }
+
+  .nav-logo {
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--white);
+  }
+
+  .nav-logo span {
+    color: var(--cyan);
+  }
+
+  .nav-links {
+    display: flex;
+    gap: 2.5rem;
+    list-style: none;
+  }
+
+  .nav-links a {
+    color: var(--gray);
+    text-decoration: none;
+    font-size: 0.8rem;
+    font-weight: 400;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    transition: color 0.3s;
+  }
+
+  .nav-links a:hover {
+    color: var(--cyan);
+  }
+
+  /* Sections */
+  section {
+    padding: 0 3rem;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .divider {
+    width: 100%;
+    height: 1px;
+    background: var(--border);
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  /* Fade in animations */
+  .fade-in {
+    opacity: 0;
+    transform: translateY(30px);
+    transition: opacity 0.8s ease, transform 0.8s ease;
+  }
+
+  .fade-in.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .fade-in-delay-1 { transition-delay: 0.1s; }
+  .fade-in-delay-2 { transition-delay: 0.2s; }
+  .fade-in-delay-3 { transition-delay: 0.3s; }
+  .fade-in-delay-4 { transition-delay: 0.4s; }
+  .fade-in-delay-5 { transition-delay: 0.5s; }
+  .fade-in-delay-6 { transition-delay: 0.6s; }
+
+  /* Hero */
+  .hero {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-top: 5rem;
+  }
+
+  .hero-tag {
+    font-size: 0.7rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--cyan-dim);
+    margin-bottom: 2rem;
+    font-weight: 500;
+  }
+
+  .hero h1 {
+    font-size: clamp(2.5rem, 7vw, 5.5rem);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+    margin-bottom: 2rem;
+    max-width: 900px;
+  }
+
+  .hero h1 .cyan {
+    color: var(--cyan);
+    position: relative;
+  }
+
+  .hero h1 .white {
+    color: var(--white);
+  }
+
+  .hero-sub {
+    font-size: 1.05rem;
+    color: var(--gray);
+    max-width: 520px;
+    line-height: 1.7;
+    margin-bottom: 3rem;
+    font-weight: 300;
+  }
+
+  .cta-btn {
+    display: inline-block;
+    padding: 0.9rem 2.5rem;
+    border: 1px solid rgba(77,217,232,0.4);
+    color: var(--cyan);
+    text-decoration: none;
+    font-size: 0.8rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    border-radius: 2px;
+    transition: all 0.4s ease;
+    font-weight: 500;
+    background: transparent;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .cta-btn::before {
+    content: '';
+    position: absolute;
+    top: 0; left: -100%;
+    width: 100%; height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(77,217,232,0.08), transparent);
+    transition: left 0.5s ease;
+  }
+
+  .cta-btn:hover::before {
+    left: 100%;
+  }
+
+  .cta-btn:hover {
+    border-color: var(--cyan);
+    box-shadow: 0 0 30px rgba(77,217,232,0.1);
+    background: rgba(77,217,232,0.05);
+  }
+
+  .hero-bottom-line {
+    position: absolute;
+    bottom: 2rem;
+    left: 3rem;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    color: var(--gray-dark);
+    text-transform: uppercase;
+  }
+
+  /* About */
+  .about-section {
+    padding-top: 6rem;
+    padding-bottom: 6rem;
+  }
+
+  .about-section .section-label {
+    font-size: 0.65rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--cyan-dim);
+    margin-bottom: 3rem;
+  }
+
+  .about-text {
+    font-size: clamp(1rem, 2vw, 1.25rem);
+    line-height: 1.9;
+    color: var(--gray-light);
+    max-width: 800px;
+    font-weight: 300;
+    margin-bottom: 3rem;
+  }
+
+  .about-text strong {
+    color: var(--white);
+    font-weight: 600;
+  }
+
+  .social-btns {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .social-btn {
+    padding: 0.6rem 1.8rem;
+    border: 1px solid var(--gray-dark);
+    color: var(--gray);
+    text-decoration: none;
+    font-size: 0.75rem;
+    letter-spacing: 0.1em;
+    border-radius: 2px;
+    transition: all 0.3s ease;
+    font-weight: 400;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .social-btn:hover {
+    border-color: var(--cyan-dim);
+    color: var(--cyan);
+  }
+
+  /* Principles */
+  .principles-section {
+    padding-top: 6rem;
+    padding-bottom: 6rem;
+  }
+
+  .section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 4rem;
+  }
+
+  .section-title {
+    font-size: clamp(1.8rem, 4vw, 2.5rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .section-count {
+    font-size: 0.7rem;
+    color: var(--gray);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+
+  .principles-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+  }
+
+  .principle-card {
+    background: var(--bg-primary);
+    padding: 2.5rem 2rem;
+    transition: all 0.4s ease;
+    cursor: default;
+  }
+
+  .principle-card:hover {
+    background: rgba(77,217,232,0.02);
+  }
+
+  .principle-icon {
+    font-size: 1.2rem;
+    margin-bottom: 1.2rem;
+    display: block;
+    opacity: 0.6;
+  }
+
+  .principle-name {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--white);
+    margin-bottom: 0.6rem;
+  }
+
+  .principle-desc {
+    font-size: 0.8rem;
+    color: var(--gray);
+    line-height: 1.6;
+    font-weight: 300;
+  }
+
+  /* Funding */
+  .funding-section {
+    padding-top: 6rem;
+    padding-bottom: 6rem;
+  }
+
+  .funding-amount {
+    font-size: clamp(3rem, 8vw, 6rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    margin-bottom: 0.5rem;
+    background: linear-gradient(135deg, var(--white), var(--cyan));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .funding-label {
+    font-size: 0.8rem;
+    color: var(--gray);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin-bottom: 4rem;
+  }
+
+  .investors-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+  }
+
+  .investor-card {
+    background: rgba(255,255,255,0.02);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 2rem 1.5rem;
+    text-align: center;
+    transition: all 0.4s ease;
+    cursor: default;
+  }
+
+  .investor-card:hover {
+    border-color: rgba(77,217,232,0.2);
+    background: rgba(77,217,232,0.03);
+    transform: translateY(-2px);
+  }
+
+  .investor-logo {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    background: rgba(255,255,255,0.05);
+    margin: 0 auto 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.3rem;
+  }
+
+  .investor-name {
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--gray-light);
+  }
+
+  .investor-type {
+    font-size: 0.65rem;
+    color: var(--gray-dark);
+    margin-top: 0.3rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  /* Roadmap */
+  .roadmap-section {
+    padding-top: 6rem;
+    padding-bottom: 6rem;
+  }
+
+  .roadmap-track {
+    display: flex;
+    overflow-x: auto;
+    gap: 0;
+    scrollbar-width: none;
+  }
+
+  .roadmap-track::-webkit-scrollbar { display: none; }
+
+  .roadmap-item {
+    flex: 1;
+    min-width: 160px;
+    padding: 2rem 1.5rem;
+    border-left: 1px solid var(--border);
+    position: relative;
+    transition: all 0.3s ease;
+  }
+
+  .roadmap-item:last-child {
+    border-right: 1px solid var(--border);
+  }
+
+  .roadmap-item:hover {
+    background: rgba(77,217,232,0.02);
+  }
+
+  .roadmap-num {
+    font-size: 0.6rem;
+    color: var(--cyan-dim);
+    letter-spacing: 0.2em;
+    margin-bottom: 0.8rem;
+    font-weight: 600;
+  }
+
+  .roadmap-name {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--white);
+    margin-bottom: 0.4rem;
+  }
+
+  .roadmap-status {
+    font-size: 0.65rem;
+    color: var(--gray);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  .roadmap-status.active {
+    color: var(--cyan);
+  }
+
+  .roadmap-dot {
+    position: absolute;
+    top: 0;
+    left: -3px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--gray-dark);
+  }
+
+  .roadmap-item.active .roadmap-dot {
+    background: var(--cyan);
+    box-shadow: 0 0 10px rgba(77,217,232,0.5);
+  }
+
+  /* Footer */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 4rem 3rem 3rem;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .footer-grid {
+    display: grid;
+    grid-template-columns: 2fr repeat(5, 1fr);
+    gap: 2rem;
+    margin-bottom: 4rem;
+  }
+
+  .footer-brand .nav-logo {
+    margin-bottom: 1rem;
+    display: block;
+  }
+
+  .footer-brand p {
+    font-size: 0.8rem;
+    color: var(--gray);
+    line-height: 1.7;
+    max-width: 250px;
+    font-weight: 300;
+  }
+
+  .footer-col h4 {
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--gray);
+    margin-bottom: 1.5rem;
+    font-weight: 600;
+  }
+
+  .footer-col a {
+    display: block;
+    color: var(--gray);
+    text-decoration: none;
+    font-size: 0.8rem;
+    margin-bottom: 0.8rem;
+    transition: color 0.3s;
+    font-weight: 300;
+  }
+
+  .footer-col a:hover {
+    color: var(--cyan);
+  }
+
+  .footer-bottom {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 2rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .footer-bottom p {
+    font-size: 0.7rem;
+    color: var(--gray-dark);
+    letter-spacing: 0.05em;
+  }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    nav { padding: 1rem 1.5rem; }
+    .nav-links { display: none; }
+    section { padding: 0 1.5rem; }
+    .principles-grid { grid-template-columns: repeat(2, 1fr); }
+    .investors-grid { grid-template-columns: repeat(2, 1fr); }
+    .footer-grid { grid-template-columns: repeat(3, 1fr); }
+    .footer-brand { grid-column: 1 / -1; }
+    footer { padding: 3rem 1.5rem 2rem; }
+    .section-header { flex-direction: column; gap: 0.5rem; }
+  }
+
+  @media (max-width: 600px) {
+    .principles-grid { grid-template-columns: 1fr; }
+    .investors-grid { grid-template-columns: repeat(2, 1fr); }
+    .roadmap-item { min-width: 140px; }
+    .footer-grid { grid-template-columns: repeat(2, 1fr); }
+    .hero { padding-top: 6rem; }
+    .hero-sub { font-size: 0.95rem; }
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg-primary); }
+  ::-webkit-scrollbar-thumb { background: var(--gray-dark); border-radius: 2px; }
+
+  /* Subtle pulse on hero */
+  @keyframes pulse-glow {
+    0%, 100% { opacity: 0.3; }
+    50% { opacity: 0.6; }
+  }
+
+  .hero-glow {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 500px; height: 500px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(77,217,232,0.06), transparent 70%);
+    animation: pulse-glow 6s ease-in-out infinite;
+    pointer-events: none;
+  }
+
+  /* Particles */
+  .particle {
+    position: fixed;
+    width: 2px;
+    height: 2px;
+    background: rgba(77,217,232,0.3);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 1;
+    animation: drift linear infinite;
+  }
+
+  @keyframes drift {
+    0% { transform: translateY(100vh) translateX(0); opacity: 0; }
+    10% { opacity: 1; }
+    90% { opacity: 1; }
+    100% { transform: translateY(-10vh) translateX(30px); opacity: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-container">
+  <div class="liquid-blob blob-1"></div>
+  <div class="liquid-blob blob-2"></div>
+  <div class="liquid-blob blob-3"></div>
+  <div class="liquid-blob blob-4"></div>
+  <div class="liquid-blob blob-5"></div>
+</div>
+<div class="noise-overlay"></div>
+
+<div class="content-wrapper">
+
+  <nav>
+    <div class="nav-logo">Liqui<span>Core</span></div>
+    <ul class="nav-links">
+      <li><a href="#about">About</a></li>
+      <li><a href="#principles">Principles</a></li>
+      <li><a href="#funding">Funding</a></li>
+      <li><a href="#roadmap">Roadmap</a></li>
+      <li><a href="#footer">Links</a></li>
+    </ul>
+  </nav>
+
+  <section class="hero" id="hero">
+    <div class="hero-glow"></div>
+    <div class="hero-tag fade-in">On-Chain Liquidity Protocol — BNB Chain</div>
+    <h1 class="fade-in fade-in-delay-1">
+      <span class="white">Liquidity That</span><br>
+      <span class="cyan">Routes Capital</span>
+    </h1>
+    <p class="hero-sub fade-in fade-in-delay-2">
+      On-chain liquidity infrastructure designed for capital efficiency. Built on BNB Chain to power the next generation of decentralized markets.
+    </p>
+    <div class="fade-in fade-in-delay-3">
+      <a href="#about" class="cta-btn">Dive Into The Source</a>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <section class="about-section" id="about">
+    <div class="section-label fade-in">Protocol Overview</div>
+    <p class="about-text fade-in fade-in-delay-1">
+      LiquiCore is an <strong>on-chain liquidity infrastructure</strong> protocol designed to aggregate, route, and optimize capital deployment across decentralized markets. By channeling <strong>deep stable liquidity</strong> through a unified architecture, LiquiCore enables protocols to access reliable capital without fragmentation. A <strong>single vault</strong> serves as the source of truth — routing assets intelligently across <strong>multiple DeFi markets</strong> to maximize yield, minimize slippage, and ensure that every unit of capital remains productive at all times.
+    </p>
+    <div class="social-btns fade-in fade-in-delay-2">
+      <button class="social-btn">Documentation ↗</button>
+      <button class="social-btn">X / Twitter ↗</button>
+      <button class="social-btn">Discord ↗</button>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <section class="principles-section" id="principles">
+    <div class="section-header">
+      <h2 class="section-title fade-in">Principles</h2>
+      <span class="section-count fade-in">07 Core Tenets</span>
+    </div>
+    <div class="principles-grid">
+      <div class="principle-card fade-in">
+        <span class="principle-icon">◇</span>
+        <div class="principle-name">Liquidity is infrastructure</div>
+        <div class="principle-desc">Liquidity is not a feature — it is the foundation every protocol builds upon.</div>
+      </div>
+      <div class="principle-card fade-in fade-in-delay-1">
+        <span class="principle-icon">⬡</span>
+        <div class="principle-name">Capital must be productive</div>
+        <div class="principle-desc">Idle capital is wasted capital. Every asset should be working, always.</div>
+      </div>
+      <div class="principle-card fade-in fade-in-delay-2">
+        <span class="principle-icon">△</span>
+        <div class="principle-name">Projects must commit</div>
+        <div class="principle-desc">Alignment requires skin in the game. Short-term extraction is rejected.</div>
+      </div>
+      <div class="principle-card fade-in fade-in-delay-3">
+        <span class="principle-icon">○</span>
+        <div class="principle-name">LPs come first</div>
+        <div class="principle-desc">Liquidity providers are the backbone. Their protection is non-negotiable.</div>
+      </div>
+      <div class="principle-card fade-in fade-in-delay-4">
+        <span class="principle-icon">◈</span>
+        <div class="principle-name">Everything on-chain</div>
+        <div class="principle-desc">No off-chain dependencies. Full verifiability, full composability.</div>
+      </div>
+      <div class="principle-card fade-in fade-in-delay-5">
+        <span class="principle-icon">▽</span>
+        <div class="principle-name">Transparency over hype</div>
+        <div class="principle-desc">Code speaks louder than marketing. Ship, verify, iterate.</div>
+      </div>
+      <div class="principle-card fade-in fade-in-delay-6">
+        <span class="principle-icon">□</span>
+        <div class="principle-name">Long-term over short-term</div>
+        <div class="principle-desc">Sustainable architecture beats quick wins. Build for decades.</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <section class="funding-section" id="funding">
+    <div class="section-label fade-in" style="font-size:0.65rem;letter-spacing:0.3em;text-transform:uppercase;color:var(--cyan-dim);margin-bottom:2rem;">Backing</div>
+    <div class="funding-amount fade-in fade-in-delay-1">$6.3M</div>
+    <div class="funding-label fade-in fade-in-delay-2">Total Raised</div>
+    <div class="investors-grid">
+      <div class="investor-card fade-in">
+        <div class="investor-logo">🔷</div>
+        <div class="investor-name">Paradigm Ventures</div>
+        <div class="investor-type">Lead Investor</div>
+      </div>
+      <div class="investor-card fade-in fade-in-delay-1">
+        <div class="investor-logo">⬢</div>
+        <div class="investor-name">Chain Capital</div>
+        <div class="investor-type">Strategic</div>
+      </div>
+      <div class="investor-card fade-in fade-in-delay-2">
+        <div class="investor-logo">◆</div>
+        <div class="investor-name">DeFi Alliance</div>
+        <div class="investor-type">Ecosystem</div>
+      </div>
+      <div class="investor-card fade-in fade-in-delay-3">
+        <div class="investor-logo">⏣</div>
+        <div class="investor-name">Lattice Fund</div>
+        <div class="investor-type">Venture</div>
+      </div>
+      <div class="investor-card fade-in fade-in-delay-4">
+        <div class="investor-logo">⬟</div>
+        <div class="investor-name">Sigma Protocol</div>
+        <div class="investor-type">Strategic</div>
+      </div>
+      <div class="investor-card fade-in fade-in-delay-5">
+        <div class="investor-logo">◇</div>
+        <div class="investor-name">Node Collective</div>
+        <div class="investor-type">Angel</div>
+      </div>
+      <div class="investor-card fade-in fade-in-delay-6">
+        <div class="investor-logo">⬡</div>
+        <div class="investor-name">BNB Accelerator</div>
+        <div class="investor-type">Ecosystem</div>
+      </div>
+      <div class="investor-card fade-in">
+        <div class="investor-logo">▣</div>
+        <div class="investor-name">Velocity Labs</div>
+        <div class="investor-type">Venture</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <section class="roadmap-section" id="roadmap">
+    <div class="section-header">
+      <h2 class="section-title fade-in">Status</h2>
+      <span class="section-count fade-in">Protocol Roadmap</span>
+    </div>
+    <div class="roadmap-track fade-in fade-in-delay-1">
+      <div class="roadmap-item active">
+        <div class="roadmap-dot"></div>
+        <div class="roadmap-num">01</div>
+        <div class="roadmap-name">Positioning</div>
+        <div class="roadmap-status active">Complete</div>
+      </div>
+      <div class="roadmap-item active">
+        <div class="roadmap-dot"></div>
+        <div class="roadmap-num">02</div>
+        <div class="roadmap-name">Principles</div>
+        <div class="roadmap-status active">Complete</div>
+      </div>
+      <div class="roadmap-item active">
+        <div class="roadmap-dot"></div>
+        <div class="roadmap-num">03</div>
+        <div class="roadmap-name">Funding</div>
+        <div class="roadmap-status active">Complete</div>
+      </div>
+      <div class="roadmap-item">
+        <div class="roadmap-dot"></div>
+        <div class="roadmap-num">04</div>
+        <div class="roadmap-name">Capital Pool</div>
+        <div class="roadmap-status">In Progress</div>
+      </div>
+      <div class="roadmap-item">
+        <div class="roadmap-dot"></div>
+        <div class="roadmap-num">05</div>
+        <div class="roadmap-name">Liquidity Engines</div>
+        <div class="roadmap-status">Upcoming</div>
+      </div>
+      <div class="roadmap-item">
+        <div class="roadmap-dot"></div>
+        <div class="roadmap-num">06</div>
+        <div class="roadmap-name">Integration Layer</div>
+        <div class="roadmap-status">Upcoming</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <footer id="footer">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <span class="nav-logo">Liqui<span>Core</span></span>
+        <p>On-chain liquidity infrastructure. Routing capital where it matters most.</p>
+      </div>
+      <div class="footer-col">
+        <h4>Core</h4>
+        <a href="#">About</a>
+        <a href="#">Blog</a>
+        <a href="#">Careers</a>
+        <a href="#">Brand</a>
+      </div>
+      <div class="footer-col">
+        <h4>Protocol</h4>
+        <a href="#">Vaults</a>
+        <a href="#">Pools</a>
+        <a href="#">Analytics</a>
+        <a href="#">Audits</a>
+      </div>
+      <div class="footer-col">
+        <h4>Developers</h4>
+        <a href="#">Documentation</a>
+        <a href="#">SDK</a>
+        <a href="#">GitHub</a>
+        <a href="#">Bug Bounty</a>
+      </div>
+      <div class="footer-col">
+        <h4>Governance</h4>
+        <a href="#">Forum</a>
+        <a href="#">Proposals</a>
+        <a href="#">Voting</a>
+        <a href="#">Treasury</a>
+      </div>
+      <div class="footer-col">
+        <h4>Legal</h4>
+        <a href="#">Terms</a>
+        <a href="#">Privacy</a>
+        <a href="#">Disclaimer</a>
+        <a href="#">Cookies</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>© 2026 LiquiCore Protocol. All rights reserved.</p>
+      <p>Built on BNB Chain</p>
+    </div>
+  </footer>
+
+</div>
+
+<script>
+// Intersection Observer for fade-in animations
+const observerOptions = {
+  threshold: 0.1,
+  rootMargin: '0px 0px -50px 0px'
+};
+
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      entry.target.classList.add('visible');
+    }
+  });
+}, observerOptions);
+
+document.querySelectorAll('.fade-in').forEach(el => observer.observe(el));
+
+// Create floating particles
+function createParticles() {
+  const count = 15;
+  for (let i = 0; i < count; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    p.style.left = Math.random() * 100 + '%';
+    p.style.animationDuration = (15 + Math.random() * 25) + 's';
+    p.style.animationDelay = (Math.random() * 20) + 's';
+    p.style.width = (1 + Math.random() * 2) + 'px';
+    p.style.height = p.style.width;
+    p.style.opacity = 0.1 + Math.random() * 0.3;
+    document.body.appendChild(p);
+  }
+}
+createParticles();
+
+// Subtle parallax on blobs
+let ticking = false;
+window.addEventListener('scroll', () => {
+  if (!ticking) {
+    requestAnimationFrame(() => {
+      const scrollY = window.scrollY;
+      const blobs = document.querySelectorAll('.liquid-blob');
+      blobs.forEach((blob, i) => {
+        const speed = 0.02 + (i * 0.01);
+        blob.style.transform = `translateY(${scrollY * speed}px)`;
+      });
+      ticking = false;
+    });
+    ticking = true;
+  }
+});
+
+// Nav background on scroll
+const nav = document.querySelector('nav');
+window.addEventListener('scroll', () => {
+  if (window.scrollY > 100) {
+    nav.style.background = 'rgba(5,5,16,0.9)';
+  } else {
+    nav.style.background = 'rgba(5,5,16,0.7)';
+  }
+});
+</script>
+
+</body>
+</html>
